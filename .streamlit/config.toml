@@ -1,0 +1,24 @@
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#2dd4bf"
+backgroundColor = "#0a1120"
+secondaryBackgroundColor = "#121c31"
+textColor = "#e8eefb"
+linkColor = "#5eead4"
+borderColor = "#22304d"
+baseRadius = "0.85rem"
+buttonRadius = "0.7rem"
+showSidebarBorder = true
+font = "Segoe UI, Inter, system-ui, sans-serif"
+codeFont = "Cascadia Code, Consolas, monospace"
+
+[theme.sidebar]
+backgroundColor = "#0b1425"
+secondaryBackgroundColor = "#15213a"
+borderColor = "#22304d"

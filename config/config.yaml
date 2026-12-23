@@ -1,0 +1,77 @@
+# Central configuration for the customer-churn MLOps pipeline.
+# Relative paths are resolved against the project root (the parent of config/).
+
+project:
+  name: churn-mlops
+  seed: 42
+
+data:
+  source: synthetic
+  raw_path: data/raw/churn.csv
+  validated_path: data/validated/churn.csv
+  synthetic:
+    n_rows: 12000
+    seed: 42
+  split:
+    test_size: 0.15
+    val_size: 0.15
+  validation:
+    min_rows: 1000
+    max_duplicate_rate: 0.005
+    max_missing_fraction: 0.05
+    min_churn_rate: 0.05
+    max_churn_rate: 0.60
+
+training:
+  cv_folds: 5
+  n_jobs: -1
+  candidates:
+    - logistic_regression
+    - random_forest
+    - hist_gradient_boosting
+  search_iterations:
+    logistic_regression: 8
+    random_forest: 6
+    hist_gradient_boosting: 6
+  threshold:
+    metric: f1
+    min: 0.20
+    max: 0.80
+    step: 0.01
+
+quality_gates:
+  min_roc_auc: 0.78
+  min_precision: 0.45
+  min_recall: 0.60
+  min_f1: 0.55
+  max_overfit_gap: 0.10
+
+registry:
+  dir: models
+  primary_metric: roc_auc
+  # A candidate must pass all quality gates and score at least this much higher
+  # than the current champion. With 0.0, a tie does not replace the champion.
+  min_improvement: 0.0
+
+monitoring:
+  psi_bins: 10
+  psi_moderate: 0.10
+  psi_significant: 0.25
+  drift_action_threshold: 0.20
+  missing_rate_delta_threshold: 0.10
+  retrain_drift_share: 0.30
+  retrain_prediction_psi: 0.25
+  max_performance_drop: 0.05
+
+simulation:
+  drift_rows: 800
+  drift_seed: 2025
+
+paths:
+  artifacts: artifacts
+  tracking: mlruns
+  monitoring: monitoring
+  reports: artifacts/reports
+  staging: artifacts/staging
+  pipeline_runs: artifacts/pipeline_runs
+  incoming: data/incoming

@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+
+# Generated MLOps artifacts (keep code + config in git; store data/models in DVC/object store in production)
+data/raw/*.csv
+data/raw/snapshots/
+data/raw/manifests/
+data/raw/manifest.json
+data/validated/*.csv
+data/validated/snapshots/
+data/validated/manifest.json
+data/incoming/*.csv
+models/
+mlruns/
+monitoring/
+artifacts/
+
+# Keep placeholder files if you add them
+!data/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

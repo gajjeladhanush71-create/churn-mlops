@@ -1,0 +1,2 @@
+# Editable install with test dependencies.
+-e ".[dev]"

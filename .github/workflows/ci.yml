@@ -1,0 +1,56 @@
+name: CI and end-to-end smoke test
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project
+        run: python -m pip install -e ".[dev]"
+
+      - name: Unit and integration tests
+        run: pytest -q
+
+      - name: End-to-end pipeline, drift monitoring and auto-retrain
+        run: |
+          churn-mlops run
+          churn-mlops simulate-drift --severity severe
+          churn-mlops monitor --input data/incoming/churn_drift_batch.csv --auto-retrain
+          churn-mlops models
+          churn-mlops status
+
+      - name: Verify safe workspace reset (data scope keeps models)
+        run: |
+          churn-mlops reset --dry-run
+          churn-mlops reset --scope data --yes
+          test ! -d data
+          test -f models/registry.json
+          test -f config/config.yaml
+
+      - name: Upload pipeline artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlops-artifacts
+          if-no-files-found: warn
+          path: |
+            artifacts/
+            models/
+            mlruns/
+            monitoring/

@@ -1,0 +1,30 @@
+# Run `churn-mlops run` once on the host first so ./models contains a production model.
+# On Linux, mounted directories must be writable by container UID 10001 for prediction logs.
+services:
+  api:
+    build: .
+    command: ["churn-mlops", "serve", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/app/config:ro
+      - ./models:/app/models
+      - ./monitoring:/app/monitoring
+      - ./artifacts:/app/artifacts
+
+  dashboard:
+    build: .
+    command: ["churn-mlops", "dashboard", "--host", "0.0.0.0", "--port", "8501"]
+    # The image health check probes the API on :8000, which does not apply here.
+    healthcheck:
+      disable: true
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./config:/app/config:ro
+      - ./models:/app/models
+      - ./monitoring:/app/monitoring
+      - ./artifacts:/app/artifacts
+      - ./mlruns:/app/mlruns
+    depends_on:
+      - api
