@@ -133,3 +133,8 @@ CREATE TABLE IF NOT EXISTS CHURN_MLOPS.MODELS.EVALUATION_METRICS (
 CREATE STAGE IF NOT EXISTS CHURN_MLOPS.MODELS.MODEL_STAGE
     DIRECTORY = (ENABLE = TRUE)
     COMMENT = 'churn-mlops scoring UDF code';
+
+-- Stage for the Streamlit in Snowflake app (streamlit_app.py + scoring_udf.py).
+CREATE STAGE IF NOT EXISTS CHURN_MLOPS.MODELS.STREAMLIT_STAGE
+    DIRECTORY = (ENABLE = TRUE)
+    COMMENT = 'churn-mlops Streamlit app files';

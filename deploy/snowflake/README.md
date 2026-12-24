@@ -60,6 +60,37 @@ python deploy/snowflake/register_scoring.py --execute
 # 4. Verify in a Snowflake worksheet: run verify.sql
 ```
 
+## Streamlit dashboard (`streamlit_app.py`)
+
+A five-page control room over the Snowflake objects above: Overview
+(champion KPIs, evaluation pivot, churn-by-contract), Score a customer (via
+the `CHURN_SCORE` UDF), Batch scoring (table or CSV upload), Monitoring
+(prediction log + drift batch), Data checks (row-count tests).
+
+**Locally** (uses `SNOWFLAKE_*` env vars):
+
+```powershell
+streamlit run deploy/snowflake/streamlit_app.py
+```
+
+**Inside Snowflake (Streamlit in Snowflake)** — upload the app files to the
+stage and create the app (adjust the warehouse to one you can use):
+
+```sql
+PUT file://deploy/snowflake/streamlit_app.py @CHURN_MLOPS.MODELS.STREAMLIT_STAGE;
+PUT file://deploy/snowflake/scoring_udf.py  @CHURN_MLOPS.MODELS.STREAMLIT_STAGE;
+
+CREATE OR REPLACE STREAMLIT CHURN_MLOPS.MODELS.CHURN_DASHBOARD
+    ROOT_LOCATION = '@CHURN_MLOPS.MODELS.STREAMLIT_STAGE'
+    MAIN_FILE = 'streamlit_app.py'
+    TITLE = 'Churn MLOps — Snowflake'
+    QUERY_WAREHOUSE = CHURN_WH;
+```
+
+Then open **Snowsight → Streamlit** to use it. The UDF fallback scorer
+(`scoring_udf.py`) is uploaded alongside so CSV scoring works even before
+`register_scoring.py` has run.
+
 ## After every retrain / promotion
 
 The registry, evaluation metrics and prediction log refresh by re-running
