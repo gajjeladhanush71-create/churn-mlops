@@ -5,7 +5,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "src" / "churn_mlops" / "dashboard.py"
-PAGES = ["Overview", "Score a customer", "Monitoring", "Registry", "Data & reset"]
+PAGES = ["Overview", "Score a customer", "Monitoring", "Registry", "Test cases", "Data & reset"]
 
 
 def _start_app(monkeypatch, config_path: Path) -> AppTest:
@@ -49,6 +49,16 @@ def test_dashboard_renders_every_page_and_scores_a_customer(trained_copy, monkey
     log_path = trained_copy["root"] / "monitoring" / "predictions.jsonl"
     assert log_path.is_file()
     assert "dashboard" in log_path.read_text(encoding="utf-8")
+
+
+def test_dashboard_test_cases_page_renders(trained_copy, monkeypatch):
+    app = _start_app(monkeypatch, trained_copy["config_path"])
+    app.sidebar.radio(key="nav").set_value("Test cases").run()
+    assert not app.exception, [element.value for element in app.exception]
+    details = _markdown_text(app)
+    assert "Case 01" in details
+    assert "Holdout test" in details
+    assert "R² benchmark" in details
 
 
 def test_dashboard_reset_full_clears_state_and_shows_empty_overview(trained_copy, monkeypatch):

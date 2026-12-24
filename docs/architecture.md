@@ -292,6 +292,7 @@ block in the script. The sidebar contains a radio navigation with five pages:
 | **Score a customer** | Presets and the 14-field form call `ModelService.predict_single(..., source="dashboard")` through a cached service; results render as a risk gauge, threshold facts and the logged request ID. |
 | **Monitoring** | File upload or synthetic drift demo → `run_monitoring(...)` → `save_monitoring_report(...)`; labeled batches can call `retrain_from_batch(config, batch_path)`. |
 | **Registry** | Version cards, `ModelRegistry.promote/rollback`, model card, evaluation plots and `LocalTracker` / run-history tables. |
+| **Test cases** | Ten explained cases over live artifacts: ingest reproducibility, data-contract report, validation selection, holdout metrics incl. probability R², quality gates, the R² benchmark (`docs/r2_comparison.json`), latest drift report, prediction-log summary, pytest inventory (`tests/test_*.py` scan) and reset-scope safety. |
 | **Data & reset** | `collect_project_inventory`, dry-run `reset_project(..., dry_run=True)` preview and confirmed `reset_project(config, scope=...)`. |
 
 Implementation notes:

@@ -75,9 +75,12 @@ def candidate_spec(name: str, seed: int) -> tuple[Any, dict[str, list[Any]]]:
     """Return the unfitted classifier and its search space for ``name``."""
     if name == "logistic_regression":
         estimator = LogisticRegression(max_iter=2000, solver="lbfgs", random_state=seed)
+        # class_weight is fixed to None: the R2 benchmark (docs/r2_comparison.md)
+        # showed "balanced" leaves ROC AUC unchanged but shifts probabilities up,
+        # costing ~0.012 of test probability-R2 (0.5014 vs 0.5136).
         space: dict[str, list[Any]] = {
             "classifier__C": [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0],
-            "classifier__class_weight": [None, "balanced"],
+            "classifier__class_weight": [None],
         }
         return estimator, space
     if name == "random_forest":

@@ -1,0 +1,234 @@
+{
+  "generated_from_run": "pipe-20261224T153156Z-880716",
+  "dataset_rows": 12000,
+  "champion": "logistic_regression",
+  "results": [
+    {
+      "group": "tuned candidate",
+      "variant": "logistic_regression",
+      "params": {
+        "class_weight": null,
+        "C": 30.0
+      },
+      "train_r2": 0.5253,
+      "val_r2": 0.5286,
+      "test_r2": 0.5136,
+      "val_auc": 0.918,
+      "test_auc": 0.9114
+    },
+    {
+      "group": "tuned candidate",
+      "variant": "hist_gradient_boosting",
+      "params": {
+        "min_samples_leaf": 50,
+        "max_leaf_nodes": 15,
+        "max_iter": 300,
+        "learning_rate": 0.03,
+        "l2_regularization": 1.0
+      },
+      "train_r2": 0.5888,
+      "val_r2": 0.5071,
+      "test_r2": 0.4917,
+      "val_auc": 0.9108,
+      "test_auc": 0.9041
+    },
+    {
+      "group": "tuned candidate",
+      "variant": "random_forest",
+      "params": {
+        "n_estimators": 400,
+        "min_samples_leaf": 5,
+        "max_features": "sqrt",
+        "max_depth": 12,
+        "class_weight": null
+      },
+      "train_r2": 0.6263,
+      "val_r2": 0.4624,
+      "test_r2": 0.4526,
+      "val_auc": 0.9012,
+      "test_auc": 0.8982
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=0.1 cw=None",
+      "params": {
+        "C": 0.1,
+        "class_weight": null
+      },
+      "train_r2": 0.5251,
+      "val_r2": 0.5283,
+      "test_r2": 0.5136,
+      "val_auc": 0.9179,
+      "test_auc": 0.9113
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=0.1 cw=balanced",
+      "params": {
+        "C": 0.1,
+        "class_weight": "balanced"
+      },
+      "train_r2": 0.5143,
+      "val_r2": 0.5178,
+      "test_r2": 0.5015,
+      "val_auc": 0.918,
+      "test_auc": 0.9114
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=1.0 cw=None",
+      "params": {
+        "C": 1.0,
+        "class_weight": null
+      },
+      "train_r2": 0.5253,
+      "val_r2": 0.5286,
+      "test_r2": 0.5136,
+      "val_auc": 0.918,
+      "test_auc": 0.9114
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=1.0 cw=balanced",
+      "params": {
+        "C": 1.0,
+        "class_weight": "balanced"
+      },
+      "train_r2": 0.5146,
+      "val_r2": 0.5185,
+      "test_r2": 0.5015,
+      "val_auc": 0.918,
+      "test_auc": 0.9113
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=10.0 cw=None",
+      "params": {
+        "C": 10.0,
+        "class_weight": null
+      },
+      "train_r2": 0.5253,
+      "val_r2": 0.5286,
+      "test_r2": 0.5136,
+      "val_auc": 0.918,
+      "test_auc": 0.9114
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=10.0 cw=balanced",
+      "params": {
+        "C": 10.0,
+        "class_weight": "balanced"
+      },
+      "train_r2": 0.5146,
+      "val_r2": 0.5186,
+      "test_r2": 0.5014,
+      "val_auc": 0.918,
+      "test_auc": 0.9113
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=100.0 cw=None",
+      "params": {
+        "C": 100.0,
+        "class_weight": null
+      },
+      "train_r2": 0.5253,
+      "val_r2": 0.5286,
+      "test_r2": 0.5136,
+      "val_auc": 0.918,
+      "test_auc": 0.9114
+    },
+    {
+      "group": "LR grid",
+      "variant": "LR C=100.0 cw=balanced",
+      "params": {
+        "C": 100.0,
+        "class_weight": "balanced"
+      },
+      "train_r2": 0.5146,
+      "val_r2": 0.5186,
+      "test_r2": 0.5014,
+      "val_auc": 0.918,
+      "test_auc": 0.9113
+    },
+    {
+      "group": "calibrated",
+      "variant": "LR tuned + sigmoid calibration",
+      "params": {
+        "method": "sigmoid"
+      },
+      "train_r2": 0.5253,
+      "val_r2": 0.5287,
+      "test_r2": 0.5136,
+      "val_auc": 0.918,
+      "test_auc": 0.9113
+    },
+    {
+      "group": "calibrated",
+      "variant": "LR tuned + isotonic calibration",
+      "params": {
+        "method": "isotonic"
+      },
+      "train_r2": 0.528,
+      "val_r2": 0.5276,
+      "test_r2": 0.5147,
+      "val_auc": 0.9177,
+      "test_auc": 0.9115
+    },
+    {
+      "group": "refit",
+      "variant": "LR tuned refit on train+val",
+      "params": {
+        "class_weight": null,
+        "C": 30.0
+      },
+      "test_r2": 0.5137,
+      "test_auc": 0.9113
+    },
+    {
+      "group": "signal sweep",
+      "variant": "generator scale=2.202 (plain LR)",
+      "params": {
+        "scale": 2.202
+      },
+      "churn_rate": 0.4132,
+      "val_r2": 0.5286,
+      "test_r2": 0.5136,
+      "test_auc": 0.9114
+    },
+    {
+      "group": "signal sweep",
+      "variant": "generator scale=2.6 (plain LR)",
+      "params": {
+        "scale": 2.6
+      },
+      "churn_rate": 0.4387,
+      "val_r2": 0.5763,
+      "test_r2": 0.5654,
+      "test_auc": 0.931
+    },
+    {
+      "group": "signal sweep",
+      "variant": "generator scale=3.0 (plain LR)",
+      "params": {
+        "scale": 3.0
+      },
+      "churn_rate": 0.4592,
+      "val_r2": 0.6332,
+      "test_r2": 0.6301,
+      "test_auc": 0.947
+    },
+    {
+      "group": "signal sweep",
+      "variant": "generator scale=3.5 (plain LR)",
+      "params": {
+        "scale": 3.5
+      },
+      "churn_rate": 0.4806,
+      "val_r2": 0.6672,
+      "test_r2": 0.6784,
+      "test_auc": 0.9581
+    }
+  ]
+}

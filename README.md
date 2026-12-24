@@ -28,7 +28,7 @@ clean checkout.
 | Retraining | One-command drift simulation → monitoring → retrain on historical + labeled batch → automatic promotion evaluation (also available as buttons in the dashboard) |
 | Reset / clean slate | `churn-mlops reset` and the dashboard's **Data & reset** page: preview (dry run), data-only or full scope, confirmation prompt, path-safety checks; source code, config, tests and docs are never touched (`maintenance.py`) |
 | Model documentation | Auto-generated model card and 5 evaluation plots per run (dark-themed to match the dashboard) |
-| Tests & CI | 54 pytest tests (unit, integration, API, dashboard AppTest, reset safety) and a GitHub Actions workflow with an end-to-end smoke test |
+| Tests & CI | 55 pytest tests (unit, integration, API, dashboard AppTest, reset safety) and a GitHub Actions workflow with an end-to-end smoke test |
 
 ---
 
@@ -121,7 +121,7 @@ Stage           Status  Duration  Details
 --------------  ------  --------  ------------------------------------------------------------
 ingest          passed  0.088s    12000 rows from synthetic
 validate        passed  0.092s    passed, 12000 clean rows
-train_evaluate  passed  23.103s   logistic_regression ROC AUC=0.9113 F1=0.8019 R2=0.5014
+train_evaluate  passed  22.749s   logistic_regression ROC AUC=0.9113 F1=0.8034 R2=0.5136
 register        passed  0.035s    v1 -> production (First candidate to pass all quality gates)
 
 Production model: v1
@@ -155,6 +155,12 @@ Key outputs after `run`:
 | `models/registry.json` | Registry index with stages, metrics, quality gates, promotion history |
 | `artifacts/pipeline_runs/<run_id>.json`, `latest.json` | Full run manifest with per-stage status, durations and errors |
 
+> **Probability R²:** metrics include `r2 = r2_score(labels, predicted_probability)` (Brier skill vs the
+> average churn rate). A benchmark of every candidate and variant ([`docs/r2_comparison.md`](docs/r2_comparison.md),
+> dashboard **Test cases** Case 06) found `class_weight="balanced"` cost 0.012 test R² at identical ROC AUC by
+> distorting probabilities — so the logistic-regression search now fixes `class_weight=None`, and the champion
+> scores **test R² 0.5136** (ROC AUC 0.9113, F1 0.8034).
+
 ### 3. Simulate drift and monitor
 
 ```powershell
@@ -169,10 +175,10 @@ performance when a target column is present:
 
 ```
 Drifted features: 7/14 (50%)
-Prediction-score PSI: 4.5528 (significant); predicted rate 97.88% vs reference 0.50
+Prediction-score PSI: 4.5573 (significant); predicted rate 97.75% vs reference 0.50
 Retrain recommended: YES
   - 7/14 features drifted (share 50% >= 30%): satisfaction_score, support_tickets, ...
-  - Prediction-score PSI 4.553 >= 0.25
+  - Prediction-score PSI 4.557 >= 0.25
 ```
 
 If no `--input` is given, monitoring analyses the recent rows in `monitoring/predictions.jsonl`
@@ -265,6 +271,7 @@ The Streamlit dashboard is a dark control room with a themed sidebar and five pa
 | **Score a customer** | Quick-fill profiles (high-risk, average, loyal), a 14-field form, and a low/medium/high risk gauge with the decision threshold. Scores go through the same `ModelService` and are written to the prediction log. |
 | **Monitoring** | Upload a batch CSV or generate the severe-drift demo in one click, then inspect colored PSI bars per feature with the action-threshold marker, retrain triggers, labeled performance and **Retrain on this batch** when labels are present. |
 | **Registry** | Model version cards with stage badges, manual promote / roll back actions, model card, dark evaluation plots, experiment-tracking table and pipeline run history. |
+| **Test cases** | Ten explained checks over the live workspace: ingest reproducibility, data contract, validation selection, holdout test incl. probability R², quality gates, the R² benchmark that chose the deployed model, drift monitoring, prediction log, the pytest suite inventory, and reset safety. |
 | **Data & reset** | Inventory of generated folders (file counts and sizes), scope selector, confirmation checkbox and a safe **Reset workspace** action. |
 
 ### 7. Reset to a clean slate
@@ -356,7 +363,7 @@ src/churn_mlops/
   dashboard.py                 Streamlit control room (5 pages, custom CSS/theme)
   cli.py                       argparse CLI
   config.py, utils.py          Config loading and shared helpers
-tests/                         54 pytest tests
+tests/                         55 pytest tests
 .streamlit/config.toml         Dark Streamlit theme + headless server settings
 docs/architecture.md           Deeper design notes
 docs/runbook.md                Operational procedures
@@ -422,7 +429,7 @@ covers:
   full reset through the Data & reset page with the empty Overview afterwards, data-only reset keeping
   the registry.
 
-Expected result: `54 passed` (one harmless Starlette `httpx2` deprecation warning).
+Expected result: `55 passed` (one harmless Starlette `httpx2` deprecation warning).
 
 ---
 

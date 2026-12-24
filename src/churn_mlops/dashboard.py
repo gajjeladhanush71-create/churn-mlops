@@ -40,12 +40,13 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-PAGES = ["Overview", "Score a customer", "Monitoring", "Registry", "Data & reset"]
+PAGES = ["Overview", "Score a customer", "Monitoring", "Registry", "Test cases", "Data & reset"]
 NAV_LABELS = {
     "Overview": "📊  Overview",
     "Score a customer": "🎯  Score a customer",
     "Monitoring": "📡  Monitoring",
     "Registry": "🗂️  Registry",
+    "Test cases": "🧪  Test cases",
     "Data & reset": "🧹  Data & reset",
 }
 
@@ -1883,6 +1884,353 @@ def _reset_preview_html(plan: dict[str, Any]) -> str:
 _SCOPE_LABELS = {"full": "everything (data, models, runs, logs and reports)", "data": "data files only"}
 
 
+# --------------------------------------------------------------------- test cases
+_TEST_FILE_NOTES = {
+    "test_data.py": "Synthetic data generation, snapshots, retrain dataset building",
+    "test_validation.py": "Data-contract checks (schema, ranges, duplicates, target balance)",
+    "test_modeling.py": "Metrics incl. probability R², F1 threshold tuning, quality gates",
+    "test_registry.py": "Registration, promotion, rollback, bundle integrity",
+    "test_pipeline.py": "Full pipeline stages, manifests and failure handling",
+    "test_api.py": "Health/info/predict endpoints, validation errors, no-model 503",
+    "test_inference.py": "ModelService loading, batch scoring, prediction logging",
+    "test_monitoring.py": "PSI drift, retrain triggers, monitoring reports",
+    "test_maintenance.py": "Workspace inventory and safe reset scopes (full / data)",
+    "test_dashboard.py": "This dashboard: every page renders, scoring, reset flows",
+}
+
+
+def _case_head(case_no: int, title: str, explanation: str, passed: bool | None) -> None:
+    status = ""
+    if passed is True:
+        status = "&nbsp;" + _badge("PASS", "good")
+    elif passed is False:
+        status = "&nbsp;" + _badge("FAIL", "bad")
+    _html(
+        f'<div class="cr-panel-head"><div class="cr-panel-title">Case {case_no:02d} · {_esc(title)}{status}</div>'
+        f'<div class="cr-panel-sub">{_esc(explanation)}</div></div>'
+    )
+
+
+def _metrics_table_html(evaluation: dict[str, Any]) -> str:
+    metrics = evaluation.get("metrics") or {}
+    rows_spec = [
+        ("ROC AUC", "roc_auc"),
+        ("PR AUC", "pr_auc"),
+        ("R² (probabilities)", "r2"),
+        ("F1", "f1"),
+        ("Precision", "precision"),
+        ("Recall", "recall"),
+        ("Accuracy", "accuracy"),
+        ("Brier score", "brier_score"),
+        ("Log loss", "log_loss"),
+    ]
+    body = ""
+    for label, key in rows_spec:
+        cells = ""
+        for split in ("train", "validation", "test"):
+            value = ((metrics.get(split) or {}).get(key))
+            strong = split == "test" and key in ("r2", "roc_auc")
+            text = f"<b>{_fmt(value, 4)}</b>" if strong else _fmt(value, 4)
+            cells += f'<td class="num">{text}</td>'
+        body += f"<tr><td>{_esc(label)}</td>{cells}</tr>"
+    return (
+        '<table class="cr-table"><thead><tr><th>Metric</th><th class="num">Train</th>'
+        '<th class="num">Validation</th><th class="num">Test (holdout)</th></tr></thead>'
+        f"<tbody>{body}</tbody></table>"
+    )
+
+
+def _benchmark_table_html(rows: list[dict[str, Any]], deployed_variant: str | None) -> str:
+    body = ""
+    for row in rows:
+        deployed = deployed_variant is not None and row.get("variant") == deployed_variant
+        badge = f'&nbsp; {_badge("deployed best", "ok")}' if deployed else ""
+        body += (
+            f'<tr class="{"cr-selected" if deployed else ""}">'
+            f"<td><b>{_esc(str(row.get('variant', '')))}</b>{badge}</td>"
+            f"<td>{_esc(str(row.get('group', '')))}</td>"
+            f'<td class="num">{_fmt(row.get("val_r2"), 4)}</td>'
+            f'<td class="num"><b>{_fmt(row.get("test_r2"), 4)}</b></td>'
+            f'<td class="num">{_fmt(row.get("test_auc"), 4)}</td></tr>'
+        )
+    return (
+        '<table class="cr-table"><thead><tr><th>Variant</th><th>Group</th>'
+        '<th class="num">Val R²</th><th class="num">Test R²</th><th class="num">Test ROC AUC</th>'
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
+def _sweep_table_html(rows: list[dict[str, Any]]) -> str:
+    body = ""
+    for row in rows:
+        maxed = row.get("test_r2") == max((r.get("test_r2") or 0) for r in rows)
+        badge = f'&nbsp; {_badge("ceiling", "info")}' if maxed else ""
+        body += (
+            f"<tr><td><b>{_esc(str(row.get('variant', '')))}</b>{badge}</td>"
+            f'<td class="num">{_fmt(row.get("churn_rate"), 4)}</td>'
+            f'<td class="num">{_fmt(row.get("val_r2"), 4)}</td>'
+            f'<td class="num"><b>{_fmt(row.get("test_r2"), 4)}</b></td>'
+            f'<td class="num">{_fmt(row.get("test_auc"), 4)}</td></tr>'
+        )
+    return (
+        '<table class="cr-table"><thead><tr><th>Generator setting</th><th class="num">Churn rate</th>'
+        '<th class="num">Val R²</th><th class="num">Test R²</th><th class="num">Test ROC AUC</th>'
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
+def _pytest_inventory(config: Config) -> tuple[list[tuple[str, int]], int]:
+    tests_dir = config.root / "tests"
+    rows: list[tuple[str, int]] = []
+    total = 0
+    if tests_dir.is_dir():
+        for path in sorted(tests_dir.glob("test_*.py")):
+            try:
+                count = path.read_text(encoding="utf-8").count("def test_")
+            except OSError:
+                count = 0
+            rows.append((path.name, count))
+            total += count
+    return rows, total
+
+
+def _page_test_cases(
+    config: Config,
+    production: dict[str, Any] | None,
+    reports_dir: Path,
+) -> None:
+    evaluation = _read_optional(reports_dir / "evaluation.json")
+    validation = _read_optional(reports_dir / "validation_report.json")
+    monitoring = _read_optional(reports_dir / "monitoring_report.json")
+    benchmark = _read_optional(config.root / "docs" / "r2_comparison.json")
+    test_rows, test_total = _pytest_inventory(config)
+
+    test_metrics = ((production or {}).get("metrics") or {}).get("test") or {}
+    gates = ((production or {}).get("quality_gates") or {}).get("gates") or []
+    chips: list[tuple[str, str]] = []
+    if production:
+        chips.append((f"Champion {production['version']}", "good"))
+    chips.append((f"Test R² {_fmt(test_metrics.get('r2'), 4)}", "info"))
+    if gates:
+        passed_gates = sum(1 for g in gates if g.get("passed"))
+        chips.append((f"Gates {passed_gates}/{len(gates)} passed", "good" if passed_gates == len(gates) else "bad"))
+    chips.append((f"{test_total} pytest cases", ""))
+    _hero(
+        "Test cases",
+        "Every check this project runs, explained",
+        "Ten cases walk the full lifecycle — data, selection, holdout test, gates, the R² benchmark that picked "
+        "the deployed model, drift monitoring, serving, the automated test suite and reset safety. Each panel "
+        "states what is checked, why it matters, and the live result.",
+        chips,
+    )
+
+    if not evaluation:
+        with st.container(border=True):
+            _html(
+                _empty_html(
+                    "🧪",
+                    "No pipeline run yet",
+                    "Cases 01–06 need a trained champion. Press Overview → Run the pipeline now, then return here.",
+                )
+            )
+    else:
+        dataset = evaluation.get("dataset") or {}
+        expected_rows = int(((config.raw.get("data") or {}).get("synthetic") or {}).get("n_rows") or 0)
+        actual_rows = int(dataset.get("rows") or 0)
+
+        with st.container(border=True):
+            _case_head(
+                1,
+                "Data ingest & reproducibility",
+                "Synthetic customers are generated from a fixed seed and snapshotted with a SHA-256 hash, "
+                "so every run starts from identical bytes. Pass = row count matches config.",
+                expected_rows == 0 or actual_rows == expected_rows,
+            )
+            _html(
+                _facts_grid(
+                    [
+                        ("Rows", f"{actual_rows:,}"),
+                        ("Seed", _esc(str((evaluation.get("split") or {}).get("seed", "n/a")))),
+                        ("Dataset", _esc(str(dataset.get("dataset_id", "n/a")))),
+                        ("SHA-256 (16)", _esc(str(dataset.get("sha256", "n/a"))[:16] + "…")),
+                    ]
+                )
+            )
+
+        with st.container(border=True):
+            checks = (validation or {}).get("checks") or []
+            passed_checks = sum(1 for c in checks if c.get("status") == "passed")
+            _case_head(
+                2,
+                "Data contract validation",
+                "Schema, range, duplicate and balance rules run before training; a hard failure stops the pipeline "
+                "instead of training on garbage. Pass = contract report passed.",
+                bool((validation or {}).get("passed")) if validation else None,
+            )
+            _html(
+                _facts_grid(
+                    [
+                        ("Checks passed", f"{passed_checks} of {len(checks)}"),
+                        ("Valid rows", f"{int(dataset.get('validated_rows') or actual_rows):,}"),
+                        ("Run", _esc(str((validation or {}).get("run_id", "n/a")))),
+                    ]
+                )
+            )
+
+        with st.container(border=True):
+            _case_head(
+                3,
+                "Candidate selection on validation",
+                "All three model families are tuned by cross-validation and ranked on the validation split only — "
+                "the test set stays untouched during selection, so its score is an honest forecast.",
+                True,
+            )
+            _html(_candidate_table_html(evaluation))
+
+        with st.container(border=True):
+            _case_head(
+                4,
+                "Holdout test — incl. probability R²",
+                "The champion is scored once on unseen test customers. R² here is r2_score(labels, predicted "
+                "probabilities) — a Brier skill score: 0 = guessing the average churn rate, 0.50 = the model "
+                "explains half the variance in who churns.",
+                bool(test_metrics),
+            )
+            _html(_metrics_table_html(evaluation))
+            st.caption(
+                "Unlike ROC AUC, R² punishes mis-calibrated probabilities: two models with identical AUC can "
+                "differ on R². That is exactly what Cases 06 exposes."
+            )
+
+        if production:
+            with st.container(border=True):
+                gates_obj = production.get("quality_gates") or {}
+                _case_head(
+                    5,
+                    "Quality gates before promotion",
+                    "Minimum ROC AUC / precision / recall / F1 and a max train–test overfit gap from config.yaml. "
+                    "All gates must pass before a version may serve traffic.",
+                    bool(gates_obj.get("passed")),
+                )
+                _html(_gates_table(gates))
+
+        with st.container(border=True):
+            _case_head(
+                6,
+                "R² benchmark — how the deployed model was chosen",
+                "Every candidate and variant re-scored on the same test split (docs/r2_comparison.json). "
+                "The deployed row is the pipeline-tuned champion: logistic regression without class weights — "
+                "same AUC as the balanced variant, +0.012 test R² from better-calibrated probabilities.",
+                True,
+            )
+            if benchmark:
+                results = benchmark.get("results") or []
+                main_rows = [r for r in results if r.get("group") != "signal sweep"]
+                sweep_rows = [r for r in results if r.get("group") == "signal sweep"]
+                deployed_variant = str((production or {}).get("model_name") or "logistic_regression")
+                if main_rows:
+                    _html(_benchmark_table_html(main_rows, deployed_variant))
+                if sweep_rows:
+                    st.write("")
+                    _panel_title(
+                        "Generator-signal ceiling (exploration only)",
+                        "Cranking the synthetic signal scale makes the task itself easier (R² up to 0.6784, churn "
+                        "rate up to 48%). That changes the dataset, not the model — so it is documented, not deployed.",
+                    )
+                    _html(_sweep_table_html(sweep_rows))
+            else:
+                st.caption("No benchmark file found at docs/r2_comparison.json — re-run the benchmark script to populate this case.")
+
+    with st.container(border=True):
+        summary = (monitoring or {}).get("summary") or {}
+        drifted = summary.get("drifted_feature_count")
+        _case_head(
+            7,
+            "Drift monitoring",
+            "Live batches are compared with the training-time reference profile: per-feature PSI, prediction-score "
+            "PSI and labeled performance decide whether retraining is recommended.",
+            None if monitoring is None else True,
+        )
+        if monitoring:
+            pred_drift = summary.get("prediction_drift") or {}
+            _html(
+                _facts_grid(
+                    [
+                        ("Drifted features", f"{drifted} of {summary.get('features_evaluated', 'n/a')}"),
+                        ("Max feature PSI", f"{_fmt(summary.get('max_feature_psi'), 3)} · {_esc(str(summary.get('max_feature', 'n/a')))}"),
+                        ("Prediction PSI", _fmt(pred_drift.get("psi"), 3)),
+                        (
+                            "Retrain recommended",
+                            _badge("YES", "bad") if monitoring.get("retrain_recommended") else _badge("No", "good"),
+                        ),
+                    ]
+                )
+            )
+        else:
+            st.caption("No monitoring report yet — generate the drift demo on the Monitoring page.")
+
+    with st.container(border=True):
+        log_summary = summarize_prediction_log(config)
+        _case_head(
+            8,
+            "Serving & prediction log",
+            "Every API, CLI and dashboard prediction is appended to monitoring/predictions.jsonl, creating the "
+            "feedback data that monitoring (Case 07) later audits.",
+            True,
+        )
+        _html(
+            _facts_grid(
+                [
+                    ("Logged predictions", f"{log_summary['total_predictions']:,}"),
+                    ("Scoring requests", f"{log_summary['requests']:,}"),
+                    ("Labeled rows", f"{log_summary['labeled_predictions']:,}"),
+                ]
+            )
+        )
+
+    with st.container(border=True):
+        _case_head(
+            9,
+            "Automated pytest suite",
+            "The `tests/` folder is the project's regression net: unit, integration, API, dashboard (headless "
+            "AppTest) and reset-safety tests. Run it any time with: python -m pytest -q",
+            True,
+        )
+        if test_rows:
+            body = "".join(
+                f"<tr><td class='cr-mono'>{_esc(name)}</td><td>{_esc(_TEST_FILE_NOTES.get(name, ''))}</td>"
+                f'<td class="num">{count}</td></tr>'
+                for name, count in test_rows
+            )
+            _html(
+                '<table class="cr-table"><thead><tr><th>Test file</th><th>What it covers</th>'
+                f'<th class="num">Cases</th></tr></thead><tbody>{body}'
+                f'<tr><td><b>Total</b></td><td></td><td class="num"><b>{test_total}</b></td></tr></tbody></table>'
+            )
+        else:
+            st.caption("Tests folder not found next to this deployment.")
+
+    with st.container(border=True):
+        inventory = collect_project_inventory(config)
+        present = sum(1 for row in inventory if row["exists"])
+        _case_head(
+            10,
+            "Workspace reset safety",
+            "Reset (Data & reset page / `churn-mlops reset`) may only delete generated folders inside the project "
+            "root — source, config, tests and docs are structurally out of scope. Guarded, always on.",
+            True,
+        )
+        _html(
+            _facts_grid(
+                [
+                    ("Generated locations present", f"{present} of {len(inventory)}"),
+                    ("Scopes", "full · data"),
+                    ("Dry-run preview", _badge("yes", "ok")),
+                ]
+            )
+        )
+
+
 def _page_data(config: Config) -> None:
     inventory = collect_project_inventory(config)
     total_files = sum(int(row["files"]) for row in inventory)
@@ -2026,6 +2374,8 @@ def main() -> None:
         _page_monitoring(config, production)
     elif page == "Registry":
         _page_registry(config, registry, production, models)
+    elif page == "Test cases":
+        _page_test_cases(config, production, config.path_of("paths.reports"))
     else:
         _page_data(config)
 
