@@ -22,7 +22,7 @@ Acceptance checks for a healthy first deployment:
   `models/registry.json` exist.
 - `artifacts/reports/` contains `validation_report.json`, `evaluation.json`, `model_card.md` and
   `plots/` under the staging directory.
-- `python -m pytest -q` reports `55 passed`.
+- `python -m pytest -q` reports `57 passed`.
 - `python -m churn_mlops reset --dry-run` lists the generated folders it would clean.
 
 ## 2. Routine pipeline run

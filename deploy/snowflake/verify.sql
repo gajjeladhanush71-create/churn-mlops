@@ -1,0 +1,51 @@
+-- Post-deploy checks for the churn-mlops Snowflake deployment.
+-- Run in a worksheet (or via load/register scripts' output) after loading.
+
+-- Row counts: expect 12000 / 12000 / 800 for the customer tables.
+SELECT 'CUSTOMERS_RAW' AS TABLE_NAME, COUNT(*) AS ROWS FROM CHURN_MLOPS.DATA.CUSTOMERS_RAW
+UNION ALL
+SELECT 'CUSTOMERS_VALIDATED', COUNT(*) FROM CHURN_MLOPS.DATA.CUSTOMERS_VALIDATED
+UNION ALL
+SELECT 'DRIFT_BATCH', COUNT(*) FROM CHURN_MLOPS.DATA.DRIFT_BATCH
+UNION ALL
+SELECT 'PREDICTION_LOG', COUNT(*) FROM CHURN_MLOPS.MONITORING.PREDICTION_LOG
+UNION ALL
+SELECT 'MODEL_REGISTRY', COUNT(*) FROM CHURN_MLOPS.MODELS.MODEL_REGISTRY
+UNION ALL
+SELECT 'EVALUATION_METRICS', COUNT(*) FROM CHURN_MLOPS.MODELS.EVALUATION_METRICS;
+
+-- Deployed champion (expect v1, test_r2 ~0.5136 after the best-R2 retrain).
+SELECT * FROM CHURN_MLOPS.MODELS.VW_LATEST_MODEL;
+
+-- Per-split metrics incl. probability R2.
+SELECT * FROM CHURN_MLOPS.MODELS.VW_EVALUATION_PIVOT ORDER BY SPLIT;
+
+-- Churn rate by contract on validated data.
+SELECT * FROM CHURN_MLOPS.DATA.VW_CHURN_BY_CONTRACT ORDER BY CONTRACT_TYPE;
+
+-- Drift batch profile (expect churn rate ~0.925 for the severe demo).
+SELECT * FROM CHURN_MLOPS.DATA.VW_DRIFT_BATCH_SUMMARY;
+
+-- Scoring UDF smoke test: known high-risk profile should score ~0.99999 / high.
+-- (Requires register_scoring.py to have run first.)
+SELECT CHURN_MLOPS.MODELS.CHURN_SCORE(
+    29, 4, 96.0, 18.5, 4, 3,
+    'month_to_month', 'electronic_check', 'fiber_optic', 'No', 'No',
+    1, 1.4, 35
+) AS HIGH_RISK_RESULT;
+
+-- Batch scoring over the validated table (first 5 rows).
+SELECT
+    CUSTOMER_ID,
+    CHURNED,
+    s.CHURN_PROBABILITY,
+    s.CHURN_PREDICTION,
+    s.RISK_BAND
+FROM CHURN_MLOPS.DATA.CUSTOMERS_VALIDATED,
+LATERAL TABLE(CHURN_MLOPS.MODELS.CHURN_SCORE(
+    AGE, TENURE_MONTHS, MONTHLY_SPEND, AVG_MONTHLY_USAGE_HOURS,
+    SUPPORT_TICKETS, LATE_PAYMENTS,
+    CONTRACT_TYPE, PAYMENT_METHOD, INTERNET_SERVICE, HAS_TECH_SUPPORT, IS_AUTOPAY,
+    NUM_PRODUCTS, SATISFACTION_SCORE, LAST_LOGIN_DAYS
+)) s
+LIMIT 5;

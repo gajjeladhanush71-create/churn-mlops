@@ -1,0 +1,2 @@
+snowflake-connector-python>=3.12
+snowflake-snowpark-python>=1.21

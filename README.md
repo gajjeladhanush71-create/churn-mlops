@@ -28,7 +28,8 @@ clean checkout.
 | Retraining | One-command drift simulation → monitoring → retrain on historical + labeled batch → automatic promotion evaluation (also available as buttons in the dashboard) |
 | Reset / clean slate | `churn-mlops reset` and the dashboard's **Data & reset** page: preview (dry run), data-only or full scope, confirmation prompt, path-safety checks; source code, config, tests and docs are never touched (`maintenance.py`) |
 | Model documentation | Auto-generated model card and 5 evaluation plots per run (dark-themed to match the dashboard) |
-| Tests & CI | 55 pytest tests (unit, integration, API, dashboard AppTest, reset safety) and a GitHub Actions workflow with an end-to-end smoke test |
+| Snowflake deployment | `deploy/snowflake/`: `CHURN_MLOPS` database (customers, drift batch, prediction log, registry, evaluation metrics), reporting views, and a permanent `CHURN_SCORE` UDF exported from the champion pipeline (parity-verified, no pickle in the warehouse) |
+| Tests & CI | 57 pytest tests (unit, integration, API, dashboard AppTest, reset safety, Snowflake exporter parity) and a GitHub Actions workflow with an end-to-end smoke test |
 
 ---
 
@@ -363,7 +364,7 @@ src/churn_mlops/
   dashboard.py                 Streamlit control room (5 pages, custom CSS/theme)
   cli.py                       argparse CLI
   config.py, utils.py          Config loading and shared helpers
-tests/                         55 pytest tests
+tests/                         57 pytest tests
 .streamlit/config.toml         Dark Streamlit theme + headless server settings
 docs/architecture.md           Deeper design notes
 docs/runbook.md                Operational procedures
@@ -429,9 +430,23 @@ covers:
   full reset through the Data & reset page with the empty Overview afterwards, data-only reset keeping
   the registry.
 
-Expected result: `55 passed` (one harmless Starlette `httpx2` deprecation warning).
+Expected result: `57 passed` (one harmless Starlette `httpx2` deprecation warning).
 
 ---
+
+## Snowflake deployment
+
+`deploy/snowflake/` mirrors the project into a Snowflake `CHURN_MLOPS`
+database (schemas `DATA`, `MONITORING`, `MODELS`) and registers the champion
+as a permanent vectorized UDF, `MODELS.CHURN_SCORE`, returning
+`churn_probability / churn_prediction / risk_band` — the same outputs as the
+FastAPI service. The sklearn pipeline is exported to pure NumPy parameters
+(imputer/scaler/one-hot/coefficients, parity-checked) because pickles are not
+loaded inside Snowflake UDFs. Connection settings come from `SNOWFLAKE_*`
+environment variables; run
+`python deploy/snowflake/load_to_snowflake.py --execute` then
+`python deploy/snowflake/register_scoring.py --execute`. Full guide:
+[`deploy/snowflake/README.md`](deploy/snowflake/README.md).
 
 ## Docker and CI
 
